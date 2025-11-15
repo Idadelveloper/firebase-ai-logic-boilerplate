@@ -27,8 +27,8 @@ Follow these steps to complete and run the application.
 ### Step 1: Set Up a Firebase Project
 
 1.  Go to the [Firebase console](https://console.firebase.google.com/).
-2.  Click **"Add project"** and follow the on-screen instructions to create a new Firebase project.
-3.  Once your project is created, navigate to the **Firebase AI Logic** page from the "Build" menu on the left.
+2.  Click **"Create a new Firebase project"** and follow the on-screen instructions to create a new Firebase project.
+3.  Once your project is created, navigate to the **AI Logic** page from the "AI" menu on the left.
 4.  Click **"Get started"** and select the **Gemini Developer API** provider. This is recommended for first-time users and has a generous free tier.
 5.  The console will enable the required APIs for you.
 
@@ -87,8 +87,8 @@ const app = initializeApp(firebaseConfig);
 const ai = getAI(app, { backend: new GoogleAIBackend() });
 
 // Create a `GenerativeModel` instance with a model that supports your use case
-// gemini-pro-vision is a great choice for multimodal prompts
-export const model = getGenerativeModel(ai, { model: "gemini-pro-vision" });
+// gemini-2.5-pro is a great choice for multimodal prompts
+export const model = getGenerativeModel(ai, { model: "gemini-2.5-pro" });
 
 ```
 
@@ -119,59 +119,58 @@ Next, find the `handleSubmit` function and **replace the entire function** with 
 ```typescript
 // src/App.tsx
 
-  // Helper function to convert a File object to a GoogleGenerativeAI.Part object.
-  async function fileToGenerativePart(file: File) {
+// Helper function to convert a File object to a GoogleGenerativeAI.Part object.
+async function fileToGenerativePart(file: File) {
     const base64EncodedDataPromise = new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
-      reader.readAsDataURL(file);
+        const reader = new FileReader();
+        reader.onloadend = () => resolve((reader.result as string).split(',')[1]);
+        reader.readAsDataURL(file);
     });
     return {
-      inlineData: { data: await base64EncodedDataPromise, mimeType: file.type },
+        inlineData: { data: await base64EncodedDataPromise, mimeType: file.type },
     };
-  }
+}
 
-  const handleSubmit = async () => {
+const handleSubmit = async () => {
     if (!prompt && !image) {
-      alert("Please enter a prompt or upload an image.");
-      return;
+        alert("Please enter a prompt or upload an image.");
+        return;
     }
 
     setLoading(true);
     setResponse('');
 
     try {
-      // The Gemini model expects the prompt to be an array of parts.
-      const promptParts = [
-        // Add the mammoth's persona to the beginning of the prompt
-        `You are a wise, ancient mammoth from Ahlen, Germany.
+        const personaPrompt = `You are a wise, ancient mammoth from Ahlen, Germany.
          You are attending DevFest Ahlen.
          A developer has shown you a slide from a presentation and asked you a question.
          Respond to them in your persona as a wise, slightly grumpy, but helpful mammoth.
-         Keep your response concise and helpful. Here is their question:`,
-        prompt,
-      ];
+         Keep your response concise and helpful. Here is their question:`;
 
-      if (image) {
-        const imagePart = await fileToGenerativePart(image);
-        promptParts.push(imagePart as any);
-      }
+        const fullPrompt = `${personaPrompt}\n\n${prompt}`;
 
-      const result = await model.generateContent({
-        contents: [{ role: "user", parts: promptParts }],
-      });
+        // Build the parts array as expected by the Web SDK: [text, imagePart?]
+        const parts: any[] = [fullPrompt];
 
-      const response = result.response;
-      const text = response.text();
-      setResponse(text);
+        if (image) {
+            const imagePart = await fileToGenerativePart(image);
+            parts.push(imagePart);
+        }
+
+        // Call generateContent with the parts array
+        const result = await model.generateContent(parts);
+
+        const response = result.response;
+        const text = response.text();
+        setResponse(text);
 
     } catch (error) {
-      console.error("Error generating content:", error);
-      alert("An error occurred while generating the response. Please check the console.");
+        console.error("Error generating content:", error);
+        alert("An error occurred while generating the response. Please check the console.");
     } finally {
-      setLoading(false);
+        setLoading(false);
     }
-  };
+};
 ```
 
 ### Step 4: Run the App
@@ -193,7 +192,7 @@ You should now have a fully functional "Mammoth's DevFest Scribe"! Try uploading
 
 ## How the New Code Works
 
-*   **`firebaseConfig.ts`**: This file separates your Firebase configuration from your main application logic, which is a good practice. It initializes the Firebase app and the AI Logic SDK, creating a `model` instance that is configured to use the `gemini-pro-vision` model.
+*   **`firebaseConfig.ts`**: This file separates your Firebase configuration from your main application logic, which is a good practice. It initializes the Firebase app and the AI Logic SDK, creating a `model` instance that is configured to use the `gemini-2.5-pro` model.
 *   **`fileToGenerativePart`**: This is a crucial helper function. The Gemini API needs images to be sent as base64-encoded strings. This function takes the `File` object from the user's upload and converts it into the specific format that the `generateContent` function expects.
 *   **`handleSubmit`**:
     *   It now constructs a `promptParts` array. The Gemini API is designed to handle complex, multi-part prompts (like text and images together).
